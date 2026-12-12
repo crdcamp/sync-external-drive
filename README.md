@@ -24,6 +24,7 @@ make && make run
 * Since this is designed for my personal use, regular files, symlinks, and directories are the only supported file types. Throw anything else at it and the code will exit with an error code.
 * There is no rename check. Directories with changed names are deleted and the originally is copied over:
   * *Depending on whether or not I chose to use `rsync` with my next project involving syncing directories over a network, I might return to this project and address this issue of extreme inefficiency.*
+* A "magic number" is assigned with the `file_type()` function.
 
 # Notes for future coding and a potential return to this project
 
