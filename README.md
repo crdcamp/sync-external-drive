@@ -9,9 +9,8 @@ It's essentially a worse and far less capable version of [`rsync`](https://githu
 To get started with personal use, you'll want to clone the repo and adjust the source and target file paths found in [`main.c`](src/main.c) to your preferences:
 
 ```bash
-git clone https://github.com/crdcamp/SynEx.git && cd SynEx
+git clone https://github.com/crdcamp/sync-external-drive.git && cd sync-external-drive
 ```
-
 
 After you've defined your desired file paths, just make and run:
 
