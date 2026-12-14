@@ -393,53 +393,63 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
         }
 
         int str_compare = strcmp(s->fts_name, t->fts_name);
-        char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
 
         // If the names are the same, we either recurse into the matching directories
         // or overwrite the source into the target (assuming they have different edit times - this will eventually handle file rename checks as well)
         if (str_compare == 0) {
+            char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
             switch (s_type) {
-                case IS_DIR:
+                case IS_DIR: {
                     char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
                     dirs_sync_rw(arena, source_path, target_path);
                     s = s->fts_link;
                     t = t->fts_link;
                     break;
-                case IS_FILE:
+                }
+                case IS_FILE: {
                     char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
                     if (s->fts_statp->st_mtime != t->fts_statp->st_mtime) file_copy(source_path, target_path_copy);
                     s = s->fts_link;
                     t = t->fts_link;
                     break;
+                }
             }
+            continue;
         }
         // If `str_compare < 0`, that means that the file is in the source, but not in the target
-        if (str_compare < 0) {
+        else if (str_compare < 0) {
+            char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
             char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
             switch (s_type) {
-                case IS_DIR:
+                case IS_DIR: {
                     dir_copy(source_path, target_path_copy);
                     s = s->fts_link;
                     break;
-                case IS_FILE:
+                }
+                case IS_FILE: {
                     file_copy(source_path, target_path_copy);
                     s = s->fts_link;
                     break;
+                }
             }
+            continue;
         }
         // If `str_compare > 0`, that means that the file is in the target, but not in the source
-        if (str_compare > 0) {
+        else if (str_compare > 0) {
+            char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
             switch (t_type) {
-                char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
-                case IS_DIR:
+                case IS_DIR: {
                     dir_delete(target_path);
                     t = t->fts_link;
                     break;
-                case IS_FILE:
+                }
+                case IS_FILE: {
                     file_delete(target_path);
                     t = t->fts_link;
                     break;
+                }
             }
+            continue;
         }
     }
     fts_close(source_handle);

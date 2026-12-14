@@ -57,7 +57,7 @@ int main(void) {
             }
         }
         printf("Syncing source `%s` and target `%s`\n", source_dirs[i], target_dirs[i]);
-        dirs_sync(&arena, source_dirs[i], target_dirs[i]);
+        dirs_sync_rw(&arena, source_dirs[i], target_dirs[i]);
     }
 
     post_validation(&arena, source_dirs, source_dirs_size, "/Volumes/CRCSSD");
