@@ -24,7 +24,6 @@ make && make run
 * Since this is designed for my personal use, regular files, symlinks, and directories are the only supported file types. Throw anything else at it and the code will exit with an error code.
 * There is no rename check. Directories with changed names are deleted and the original is copied over:
   * *Depending on whether or not I chose to use `rsync` with my next project involving syncing directories over a network, I might return to this project and address this issue of extreme inefficiency.*
-* A "magic number" is assigned with the `file_type()` function. Could easily be fixed with an `enum`.
 
 # Notes for future coding and a potential return to this project
 
@@ -38,6 +37,6 @@ make && make run
 
 To begin with, the if/else branching is excessive and unnecessary, but I think it's fair to say that it was worth going through this learning curve in order to see the foundational errors of this approach. I've learned from [Richard Fabian's Data-Oriented Design](https://www.dataorienteddesign.com/dodbook.pdf) that instead of continuously checking the same file parameters, this is something that could be summarized into a logical table. Most of those if/else checks would, as a result, be implicitly evaluated by just checking/assigning indices.
 
-How would this exactly work? I can't say right off the top of my head, but I can see how overlapping indices in a table could be a replacement representation of 90% of these if/else statements. As a result, I could **greatly** reduce the "cyclomatic complexity" (such a cool phrase) of the code, thus **significantly** reduce the computational load of the code's logic.
+How would this exactly work? I can't say right off the top of my head, but I can see how overlapping indices in a table could be a replacement representation of 90% of these if/else statements. As a result, I could **greatly** reduce the "cyclomatic complexity" (such a cool phrase) of the code, and as a result **significantly** reduce the computational load of the code's logic. It's gonna be some time until I fully understand how to do this, so it likely the DoD concepts won't be implemented here.
 
 While the bottleneck admittedly isn't the code logic here, and more so the read/write speed of the files, why wouldn't I make this better if I know I can?

@@ -202,7 +202,6 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
             s_type = file_type(s);
             str_compare = -1;
         }
-
         if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
             file_unhandled_type(s, t);
         }
