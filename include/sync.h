@@ -34,6 +34,13 @@ void dirs_sync(Arena *arena, char *source, char *target);
 
 void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir);
 
+typedef struct {
+    int str_comparison;
+    int s_type;
+    int t_type;
+    time_t edit_time_diff;
+} File_Info;
+
 // For error printing (this can almost certainly be done without defining this struct)
 static const char *FTS_INFO_NAME(unsigned short info) {
     switch (info) {

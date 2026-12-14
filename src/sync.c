@@ -392,7 +392,9 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
             file_unhandled_type(s, t);
         }
 
-        int str_compare = strcmp(s->fts_name, t->fts_name);
+        // Incorrect error handling. Really need to convert the logic into a logical table!
+        int str_compare;
+        if ((s != NULL) && (t != NULL)) str_compare = strcmp(s->fts_name, t->fts_name);
 
         // If the names are the same, we either recurse into the matching directories
         // or overwrite the source into the target (assuming they have different edit times - this will eventually handle file rename checks as well)
