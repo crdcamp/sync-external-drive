@@ -64,18 +64,18 @@ FTSENT *files_skip(FTSENT *entry) {
 }
 
 // Determine file type and return it's indication as a single integer
+// Still need a better way to determine if it's an empty and populated directory
+enum File_Types {IS_DIR, IS_FILE, IS_UNKNOWN};
 int file_type(FTSENT *entry) {
-    int result;
+    int type;
     // This should be a switch statement
     if (entry != NULL) {
-        if ((entry->fts_info == FTS_D) && (entry->fts_statp->st_size > 0)) result = 1; // Populated directory
-        else if ((entry->fts_info == FTS_F) || (entry->fts_info == FTS_SL)) result = 2; // File or symlink
-        // TODO: Improve empty directory check
-        else if ((entry->fts_info == FTS_D) && (entry->fts_statp->st_size == 0)) result = 3; // Empty directory
+        if ((entry->fts_info == FTS_D) && (entry->fts_statp->st_size > 0)) type = IS_DIR; // Directory with data in it
+        else if ((entry->fts_info == FTS_F) || (entry->fts_info == FTS_SL) ||
+                ((entry->fts_info == FTS_D) && (entry->fts_statp->st_size == 0))) type = IS_FILE; // File, symlink, or empty directory
     }
-    else result = 0; // Unrecognized type
-
-    return result;
+    else type = IS_UNKNOWN; // Unrecognized type
+    return type;
 }
 
 /*
@@ -106,19 +106,19 @@ void file_delete(char *file_path) {
     return;
 }
 // Recursively copy a directory and all of its contents. Overwrites if names are the same
-void directory_copy(const char *source, const char *target) {
+void dir_copy(const char *source, const char *target) {
     if (copyfile(source, target, NULL, COPYFILE_DATA | COPYFILE_STAT | COPYFILE_RECURSIVE | COPYFILE_NOFOLLOW) != 0) {
-        printf("`directory_copy` error: %s\n", strerror(errno));
+        printf("`dir_copy` error: %s\n", strerror(errno));
         exit(EXIT_FAILURE);
     }
     return;
 }
 // Recursively delete a directory and all of its contents
-void directory_delete(char *file_path) {
+void dir_delete(char *file_path) {
     char *paths[2] = {file_path, NULL};
     FTS *handle = fts_open(paths, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
     if (handle == NULL) {
-        printf("`directory_delete` error: %s\n", strerror(errno));
+        printf("`dir_delete` error: %s\n", strerror(errno));
         exit(EXIT_FAILURE);
     }
 
@@ -130,12 +130,12 @@ void directory_delete(char *file_path) {
         // `fts_read` will recurse back to the empty directories and handle them
         if (entry->fts_info == FTS_D) continue;
         if (entry->fts_info == FTS_DNR || entry->fts_info == FTS_ERR || entry->fts_info == FTS_NS) {
-            fprintf(stderr, "directory_delete error: %s: %s\n", entry->fts_path, strerror(entry->fts_errno));
+            fprintf(stderr, "dir_delete error: %s: %s\n", entry->fts_path, strerror(entry->fts_errno));
             exit(EXIT_FAILURE);
         }
         if (remove(entry->fts_path) != 0) {
             if (errno == ENOENT) continue; // Already removed
-            printf("`directory_delete` error: %s: %s\n", entry->fts_path, strerror(errno));
+            printf("`dir_delete` error: %s: %s\n", entry->fts_path, strerror(errno));
             exit(EXIT_FAILURE);
         }
     }
@@ -151,23 +151,23 @@ void file_unhandled_type(FTSENT *source, FTSENT *target) {
     exit(EXIT_FAILURE);
 }
 
-void directories_sync(Arena *arena, char *source_dir, char *target_dir) {
+void dirs_sync(Arena *arena, char *source_dir, char *target_dir) {
     if (source_dir == NULL || target_dir == NULL) {
         return;
     }
 
     const size_t arena_mark = arena->current_offset;
 
-    char *source_directory_fts[] = {source_dir, NULL};
-    char *target_directory_fts[] = {target_dir, NULL};
+    char *source_dir_fts[] = {source_dir, NULL};
+    char *target_dir_fts[] = {target_dir, NULL};
 
-    FTS *source_handle = fts_open(source_directory_fts, FTS_PHYSICAL, by_name);
+    FTS *source_handle = fts_open(source_dir_fts, FTS_PHYSICAL, by_name);
     if (source_handle == NULL) {
         fts_close(source_handle);
         return;
     }
 
-    FTS *target_handle = fts_open(target_directory_fts, FTS_PHYSICAL, by_name);
+    FTS *target_handle = fts_open(target_dir_fts, FTS_PHYSICAL, by_name);
     if (target_handle == NULL)  {
         fts_close(target_handle);
         return;
@@ -199,7 +199,7 @@ void directories_sync(Arena *arena, char *source_dir, char *target_dir) {
                 if (s_type == 1) {
                     // printf("Source copy path:    %s\n", source_path_copy);
                     // printf("Target copy path:    %s\n\n", target_path_copy);
-                    directory_copy(source_path_copy, target_path_copy);
+                    dir_copy(source_path_copy, target_path_copy);
                 }
                 // If it's a file, symlink, or empty directory
                 else if ((s_type == 2) || (s_type == 3)) {
@@ -227,7 +227,7 @@ void directories_sync(Arena *arena, char *source_dir, char *target_dir) {
                 // If it's a populated directory
                 if (t_type == 1) {
                     // printf("Deleting target directory: %s\n\n", target_path_delete);
-                    directory_delete(target_path_delete);
+                    dir_delete(target_path_delete);
                 }
                 // If it's a file, symlink, or empty directory
                 else if ((t_type == 2) || (t_type == 3)) {
@@ -250,15 +250,21 @@ void directories_sync(Arena *arena, char *source_dir, char *target_dir) {
             int s_type = file_type(s);
             int t_type = file_type(t);
 
+            // WE CHECK:
+            // The file type
+            // File name
+            // The edit time
+
             // If the source's parent is the same as the current target file,
             // and the source and target are directories with matching names,
             // recurse both into the next directory
             if (string_comparison == 0) {
                 // and both are directories with data in them...
+                // This should be an equal == sign
                 if ((s_type == 1) && (t_type == 1)) {
                     // We only want to recurse into directories that have matching names
                     // Otherwise... it wouldn't make any sense to recurse!
-                    directories_sync(arena, source_path, target_path);
+                    dirs_sync(arena, source_path, target_path);
                     s = s->fts_link;
                     t = t->fts_link;
                     continue;
@@ -267,6 +273,7 @@ void directories_sync(Arena *arena, char *source_dir, char *target_dir) {
                 // (considering merging all of these types into one identifier)
                 else if ((s_type == 2) || (s_type == 3)) {
                     // ...and they have the same edit time, skip
+                    // This could easily just be a != case
                     if (s->fts_statp->st_mtime == t->fts_statp->st_mtime) {
                         // printf("Source: %s\n", source_path);
                         // printf("Target: %s\n", target_path);
@@ -298,7 +305,7 @@ void directories_sync(Arena *arena, char *source_dir, char *target_dir) {
                     // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
                     // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
                     // printf("The source file is not in the target directory. Copying source to target\n\n");
-                    directory_copy(source_path, target_path_copy);
+                    dir_copy(source_path, target_path_copy);
                     s = s->fts_link;
                     continue;
                 }
@@ -321,7 +328,7 @@ void directories_sync(Arena *arena, char *source_dir, char *target_dir) {
                     // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
                     // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
                     // printf("The target file is not in the source directory. Deleting target\n\n");
-                    directory_delete(target_path);
+                    dir_delete(target_path);
                     t = t->fts_link;
                     continue;
                 }
@@ -335,6 +342,75 @@ void directories_sync(Arena *arena, char *source_dir, char *target_dir) {
                 }
             }
             else file_unhandled_type(s, t);
+        }
+    }
+    fts_close(source_handle);
+    fts_close(target_handle);
+    arena->current_offset = arena_mark;
+}
+
+/////////////
+///REWRITE///
+/////////////
+void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
+    if (source_dir == NULL || target_dir == NULL) {
+        return;
+    }
+
+    const size_t arena_mark = arena->current_offset;
+
+    char *source_dir_fts[] = {source_dir, NULL};
+    char *target_dir_fts[] = {target_dir, NULL};
+
+    FTS *source_handle = fts_open(source_dir_fts, FTS_PHYSICAL, by_name);
+    if (source_handle == NULL) {
+        fts_close(source_handle);
+        return;
+    }
+
+    FTS *target_handle = fts_open(target_dir_fts, FTS_PHYSICAL, by_name);
+    if (target_handle == NULL)  {
+        fts_close(target_handle);
+        return;
+    }
+
+    FTSENT *source_children = children_get_list(source_handle);
+    FTSENT *target_children = children_get_list(target_handle);
+
+    FTSENT *s = source_children;
+    FTSENT *t = target_children;
+    while (s != NULL || t != NULL) {
+        arena->current_offset = arena_mark;
+        s = files_skip(s);
+        t = files_skip(t);
+
+        int string_comparison = strcmp(s->fts_name, t->fts_name);
+        char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
+        char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
+        char *target_path_copy = file_path_concatenate(arena, t->fts_path, s->fts_name);
+
+        int s_type = file_type(s);
+        int t_type = file_type(t);
+        if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
+            // Replace this function with an actual error
+            file_unhandled_type(s, t);
+        }
+
+        if (string_comparison == 0) {
+            switch (s_type) {
+                char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
+                char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
+                case IS_DIR:
+                    dirs_sync_rw(arena, source_path, target_path);
+                    s = s->fts_link;
+                    t = t->fts_link;
+                    break;
+                case IS_FILE:
+                    if (s->fts_statp->st_mtime != t->fts_statp->st_mtime) file_copy(source_path, target_path_copy);
+                    s = s->fts_link;
+                    t = t->fts_link;
+                    break;
+            }
         }
     }
     fts_close(source_handle);

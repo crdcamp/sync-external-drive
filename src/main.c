@@ -57,7 +57,7 @@ int main(void) {
             }
         }
         printf("Syncing source `%s` and target `%s`\n", source_dirs[i], target_dirs[i]);
-        directories_sync(&arena, source_dirs[i], target_dirs[i]);
+        dirs_sync(&arena, source_dirs[i], target_dirs[i]);
     }
 
     post_validation(&arena, source_dirs, source_dirs_size, "/Volumes/CRCSSD");
@@ -101,7 +101,7 @@ int directory_empty(const char *file_path) {
 }
 
 // Clean up the root of the target directory
-// Had to effectively copy and paste most of `directories_sync` since
+// Had to effectively copy and paste most of `dirs_sync` since
 // its use of recursion doesn't make it reusable here and implementing flags for recursion is more of a hassle than this approach
 void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size, char *target_dir) {
     printf("Validating output directories...\n");
@@ -149,7 +149,7 @@ void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size,
                 if (s_type == 1) {
                     // printf("Source copy path:    %s\n", source_path_copy);
                     // printf("Target copy path:    %s\n\n", target_path_copy);
-                    directory_copy(source_path_copy, target_path_copy);
+                    dir_copy(source_path_copy, target_path_copy);
                 }
                 // If it's a file, symlink, or empty directory
                 else if ((s_type == 2) || (s_type == 3)) {
@@ -175,7 +175,7 @@ void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size,
                 // If it's a populated directory
                 if (t_type == 1) {
                     // printf("Deleting target directory: %s\n\n", target_path_delete);
-                    directory_delete(target_path_delete);
+                    dir_delete(target_path_delete);
                 }
                 // If it's a file, symlink, or empty directory
                 else if ((t_type == 2) || (t_type == 3)) {
@@ -243,7 +243,7 @@ void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size,
                     // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
                     // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
                     // printf("The source file is not in the target directory. Copying source to target\n\n");
-                    directory_copy(source_path, target_path_copy);
+                    dir_copy(source_path, target_path_copy);
                     s = s->fts_link;
                     continue;
                 }
@@ -266,7 +266,7 @@ void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size,
                     // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
                     // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
                     // printf("The target file is not in the source directory. Deleting target\n\n");
-                    directory_delete(target_path);
+                    dir_delete(target_path);
                     t = t->fts_link;
                     continue;
                 }
@@ -284,6 +284,6 @@ void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size,
     }
     fts_close(tmp_handle);
     fts_close(target_root_handle);
-    directory_delete("tmp");
+    dir_delete("tmp");
     arena->current_offset = arena_mark;
 }
