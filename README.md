@@ -18,21 +18,21 @@ After you've defined your desired file paths, just make and run:
 make && make run
 ```
 
-# Limitations
+# Limitations and Issues
 
 * Only works on MacOS.
 * Since this is designed for my personal use, regular files, symlinks, and directories are the only supported file types. Throw anything else at it and the code will exit with an error code.
-* There is no rename check. Directories with changed names are deleted and the originally is copied over:
+* There is no rename check. Directories with changed names are deleted and the original is copied over:
   * *Depending on whether or not I chose to use `rsync` with my next project involving syncing directories over a network, I might return to this project and address this issue of extreme inefficiency.*
-* A "magic number" is assigned with the `file_type()` function.
+* A "magic number" is assigned with the `file_type()` function. Could easily be fixed with an `enum`.
 
 # Notes for future coding and a potential return to this project
 
 **A lot was learned here:**
-* Memory arena initialization and utilization
-* C file management, file hierarchies, and (as a result), the usage of `fts` for file management
-* Recursion... which in hindsight likely could be handled by `fts` if the code was restructured properly
-* Debugging using `AddressSanitizer`
+* Memory arena initialization and utilization.
+* C file management, file hierarchies, and (as a result), the usage of `fts` for navigating file hierarchies.
+* Recursion... which in hindsight likely could be handled by `fts` if the code was restructured properly.
+* Debugging using `AddressSanitizer`.
 
 ... but a **lot** of the complexity of this project could be fixed with a data-oriented programming approach (which I might actually do in the future).
 
