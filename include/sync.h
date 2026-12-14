@@ -30,9 +30,7 @@ void file_delete(char *file_path);
 void dir_copy(const char *source, const char *target);
 void dir_delete(char *file_path);
 void file_unhandled_type(FTSENT *s, FTSENT *t);
-void dirs_sync(Arena *arena, char *source, char *target);
-
-void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir, int flags);
+void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags);
 
 // For error printing (this can almost certainly be done without defining this struct)
 static const char *FTS_INFO_NAME(unsigned short info) {

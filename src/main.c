@@ -57,7 +57,7 @@ int main(void) {
             }
         }
         printf("Syncing source `%s` and target `%s`\n", source_dirs[i], target_dirs[i]);
-        dirs_sync_rw(&arena, source_dirs[i], target_dirs[i], RECURSIVE);
+        dirs_sync(&arena, source_dirs[i], target_dirs[i], RECURSIVE);
     }
 
     post_validation(&arena, source_dirs, source_dirs_size, "/Volumes/CRCSSD");
@@ -71,7 +71,7 @@ int main(void) {
 bool dir_exists(const char *file_path) {
     struct stat st;
     if (stat(file_path, &st) == 0) {
-        return true;
+        return S_ISDIR(st.st_mode);
     }
     if (errno == ENOENT || errno == ENOTDIR) {
         return false;
@@ -89,20 +89,21 @@ int dir_empty(const char *file_path) {
     }
     int result = 1;
     struct dirent *entry;
+    errno = 0;
     while ((entry = readdir(directory)) != NULL) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
-            continue;
+        if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
+            result = 0;
+            break;
         }
-        result = 0;
-        break;
+    }
+    if (entry == NULL && errno != 0) {
+        fprintf(stderr, "%s: %s\n", file_path, strerror(errno));
+        result = -1;
     }
     closedir(directory);
     return result;
 }
 
-// Clean up the root of the target directory
-// Had to effectively copy and paste most of `dirs_sync` since
-// its use of recursion doesn't make it reusable here and implementing flags for recursion is more of a hassle than this approach
 void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size, char *target_dir) {
     printf("Validating output directories...\n");
     size_t arena_mark = arena->current_offset;
@@ -117,5 +118,5 @@ void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size,
             perror(path);
         }
     }
-    dirs_sync_rw(arena, tmp, target_dir, NOT_RECURSIVE);
+    dirs_sync(arena, tmp, target_dir, NOT_RECURSIVE);
 }
