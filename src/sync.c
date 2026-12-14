@@ -188,7 +188,6 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
         int str_compare;
         int s_type;
         int t_type;
-
         if ((t != NULL) && (s != NULL)){
             s_type = file_type(s);
             t_type = file_type(t);

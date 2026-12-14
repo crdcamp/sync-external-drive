@@ -12,7 +12,7 @@ To get started with personal use, you'll want to clone the repo and adjust the s
 git clone https://github.com/crdcamp/sync-external-drive.git && cd sync-external-drive
 ```
 
-After you've defined your desired file paths, just make and run:
+After you've defined your desired file paths, connect your external drive (if needed) and just make and run:
 
 ```bash
 make && make run

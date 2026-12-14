@@ -105,7 +105,7 @@ int dir_empty(const char *file_path) {
 }
 
 void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size, char *target_dir) {
-    printf("Validating output directories:\n");
+    printf("Validating output directories...\n");
     size_t arena_mark = arena->current_offset;
     char *tmp = "tmp";
     mkdir(tmp, 0777);
