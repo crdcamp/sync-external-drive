@@ -60,7 +60,7 @@ int main(void) {
         dirs_sync(&arena, source_dirs[i], target_dirs[i], RECURSIVE);
     }
 
-    post_validation(&arena, source_dirs, source_dirs_size, "/Volumes/CRCSSD");
+    post_validation(&arena, source_dirs, source_dirs_size, target_dir_base);
     printf("Directories successfully synced\n");
 
     arena.current_offset = 0;
