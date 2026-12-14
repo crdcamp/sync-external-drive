@@ -352,7 +352,7 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir) {
 /////////////
 ///REWRITE///
 /////////////
-void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
+void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir, int flags) {
     if (source_dir == NULL || target_dir == NULL) {
         return;
     }
@@ -390,18 +390,19 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
         int str_compare;
         int s_type;
         int t_type;
-        if (s == NULL) {
-            t_type = file_type(t);
-            str_compare = 1;
-        }
-        if (t == NULL) {
-            s_type = file_type(s);
-            str_compare = -1;
-        }
-        else {
+
+        if ((t != NULL) && (s != NULL)){
             s_type = file_type(s);
             t_type = file_type(t);
             str_compare = strcmp(s->fts_name, t->fts_name);
+        }
+        else if (s == NULL) {
+            t_type = file_type(t);
+            str_compare = 1;
+        }
+        else if (t == NULL) {
+            s_type = file_type(s);
+            str_compare = -1;
         }
 
         // If the names are the same, we either recurse into the matching directories
@@ -411,7 +412,9 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
             switch (s_type) {
                 case IS_DIR: {
                     char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
-                    dirs_sync_rw(arena, source_path, target_path);
+                    if (flags == RECURSIVE) {
+                        dirs_sync_rw(arena, source_path, target_path, RECURSIVE);
+                    }
                     break;
                 }
                 case IS_FILE: {
@@ -458,7 +461,6 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
             continue;
         }
     }
-    printf("ARENA CURRENT OFFSET: %zu\n", arena->current_offset);
     fts_close(source_handle);
     fts_close(target_handle);
     arena->current_offset = arena_mark;
