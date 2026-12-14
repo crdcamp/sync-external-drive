@@ -140,15 +140,6 @@ void dir_delete(char *file_path) {
     }
     fts_close(handle);
 }
-// Exit the function if an unrecognized file type is encountered
-void file_unhandled_type(FTSENT *source, FTSENT *target) {
-    printf("Source: %s/%s\n", source->fts_path, source->fts_name);
-    printf("Target name: %s/%s\n", target->fts_path, target->fts_name);
-    printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=%s)\n",
-            FTS_INFO_NAME(source->fts_info),
-            FTS_INFO_NAME(target->fts_info));
-    exit(EXIT_FAILURE);
-}
 
 void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
     if (source_dir == NULL || target_dir == NULL) {
@@ -202,7 +193,12 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
             str_compare = -1;
         }
         if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
-            file_unhandled_type(s, t);
+            printf("Source: %s/%s\n", s->fts_path, s->fts_name);
+            printf("Target name: %s/%s\n", t->fts_path, t->fts_name);
+            printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=%s)\n",
+                    FTS_INFO_NAME(s->fts_info),
+                    FTS_INFO_NAME(t->fts_info));
+            exit(EXIT_FAILURE);
         }
 
         // If the names are the same, we either recurse into the matching directories
