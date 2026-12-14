@@ -242,7 +242,7 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir) {
 
         // Otherwise, `s` and `t` are not NULL and we can use string comparisons
         else {
-            int string_comparison = strcmp(s->fts_name, t->fts_name);
+            int str_compare = strcmp(s->fts_name, t->fts_name);
             char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
             char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
             char *target_path_copy = file_path_concatenate(arena, t->fts_path, s->fts_name);
@@ -258,7 +258,7 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir) {
             // If the source's parent is the same as the current target file,
             // and the source and target are directories with matching names,
             // recurse both into the next directory
-            if (string_comparison == 0) {
+            if (str_compare == 0) {
                 // and both are directories with data in them...
                 // This should be an equal == sign
                 if ((s_type == 1) && (t_type == 1)) {
@@ -297,9 +297,9 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir) {
             }
 
             // TODO: Add a check for changes in file names to this branch
-            // If `string_comparison` < 0, that means the file is in the source, and not the target
+            // If `str_compare` < 0, that means the file is in the source, and not the target
             // So, we copy the source to the target and advance only `s`
-            if (string_comparison < 0) {
+            if (str_compare < 0) {
                 // If it's a directory with data in it
                 if (s_type == 1) {
                     // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
@@ -321,9 +321,9 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir) {
             }
 
             // TODO: Add a check for changes in file names to this branch
-            // If `string_comparison` > 0, that means the file is in the target, and not the source
+            // If `str_compare` > 0, that means the file is in the target, and not the source
             // So, we delete the target file and advance only `t`
-            if (string_comparison > 0) {
+            if (str_compare > 0) {
                 if (t_type == 1) {
                     // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
                     // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
@@ -381,33 +381,62 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
     FTSENT *t = target_children;
     while (s != NULL || t != NULL) {
         arena->current_offset = arena_mark;
+
         s = files_skip(s);
         t = files_skip(t);
-
-        int string_comparison = strcmp(s->fts_name, t->fts_name);
-        char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
-        char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
-        char *target_path_copy = file_path_concatenate(arena, t->fts_path, s->fts_name);
 
         int s_type = file_type(s);
         int t_type = file_type(t);
         if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
-            // Replace this function with an actual error
+            // TODO: Replace this function with an actual error
             file_unhandled_type(s, t);
         }
 
-        if (string_comparison == 0) {
+        int str_compare = strcmp(s->fts_name, t->fts_name);
+        char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
+
+        // If the names are the same, we either recurse into the matching directories
+        // or overwrite the source into the target (assuming they have different edit times - this will eventually handle file rename checks as well)
+        if (str_compare == 0) {
             switch (s_type) {
-                char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
-                char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
                 case IS_DIR:
+                    char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
                     dirs_sync_rw(arena, source_path, target_path);
                     s = s->fts_link;
                     t = t->fts_link;
                     break;
                 case IS_FILE:
+                    char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
                     if (s->fts_statp->st_mtime != t->fts_statp->st_mtime) file_copy(source_path, target_path_copy);
                     s = s->fts_link;
+                    t = t->fts_link;
+                    break;
+            }
+        }
+        // If `str_compare < 0`, that means that the file is in the source, but not in the target
+        if (str_compare < 0) {
+            char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
+            switch (s_type) {
+                case IS_DIR:
+                    dir_copy(source_path, target_path_copy);
+                    s = s->fts_link;
+                    break;
+                case IS_FILE:
+                    file_copy(source_path, target_path_copy);
+                    s = s->fts_link;
+                    break;
+            }
+        }
+        // If `str_compare > 0`, that means that the file is in the target, but not in the source
+        if (str_compare > 0) {
+            switch (t_type) {
+                char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
+                case IS_DIR:
+                    dir_delete(target_path);
+                    t = t->fts_link;
+                    break;
+                case IS_FILE:
+                    file_delete(target_path);
                     t = t->fts_link;
                     break;
             }
