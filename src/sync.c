@@ -203,6 +203,10 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
             str_compare = -1;
         }
 
+        if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
+            file_unhandled_type(s, t);
+        }
+
         // If the names are the same, we either recurse into the matching directories
         // or overwrite the source into the target (assuming they have different edit times - this will eventually handle file rename checks as well)
         if (str_compare == 0) {
