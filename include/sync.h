@@ -5,17 +5,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
 #include <copyfile.h>
-
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fts.h>
 #include <stdbool.h>
-
 #include <errno.h>
 
 #include "arena.h"
+
+enum File_Types {IS_DIR, IS_FILE, IS_UNKNOWN};
+enum Sync_Flags {RECURSIVE, NOT_RECURSIVE};
 
 // `fts` operations
 FTSENT *children_get_list(FTS *handle);

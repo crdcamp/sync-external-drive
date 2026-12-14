@@ -133,157 +133,85 @@ void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size,
     FTSENT *t = target_root_children;
     while (s != NULL || t != NULL) {
         arena->current_offset = arena_mark;
+
+        s = files_skip(s);
         t = files_skip(t);
 
-        if (t == NULL) {
-            while (s != NULL) {
-                arena->current_offset = arena_mark;
-                s = files_skip(s);
-                if (s == NULL) break;
+        if ((s == NULL) && (t == NULL)) break;
 
-                int s_type = file_type(s);
-                char *source_path_copy = file_path_concatenate(arena, s->fts_path, s->fts_name);
-                char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
-
-                // If it's a populated directory
-                if (s_type == 1) {
-                    // printf("Source copy path:    %s\n", source_path_copy);
-                    // printf("Target copy path:    %s\n\n", target_path_copy);
-                    dir_copy(source_path_copy, target_path_copy);
-                }
-                // If it's a file, symlink, or empty directory
-                else if ((s_type == 2) || (s_type == 3)) {
-                    // printf("Copying source file: %s\n", source_path_copy);
-                    // printf("Into target file:    %s\n\n", target_path_copy);
-                    file_copy(source_path_copy, target_path_copy);
-                }
-                else file_unhandled_type(s, t);
-
-                s = s->fts_link;
-            }
-        }
-
+        int str_compare;
+        int s_type;
+        int t_type;
         if (s == NULL) {
-            while (t != NULL) {
-                arena->current_offset = arena_mark;
-                t = files_skip(t);
-                if (t == NULL) break;
-
-                int t_type = file_type(t);
-                char *target_path_delete = file_path_concatenate(arena, t->fts_path, t->fts_name);
-
-                // If it's a populated directory
-                if (t_type == 1) {
-                    // printf("Deleting target directory: %s\n\n", target_path_delete);
-                    dir_delete(target_path_delete);
-                }
-                // If it's a file, symlink, or empty directory
-                else if ((t_type == 2) || (t_type == 3)) {
-                    // printf("Deleting target file: %s\n\n", target_path_delete);
-                    file_delete(target_path_delete);
-                }
-                else file_unhandled_type(s, t);
-
-                t = t->fts_link;
-            }
+            t_type = file_type(t);
+            str_compare = 1;
+        }
+        if (t == NULL) {
+            s_type = file_type(s);
+            str_compare = -1;
+        }
+        else {
+            s_type = file_type(s);
+            t_type = file_type(t);
+            str_compare = strcmp(s->fts_name, t->fts_name);
         }
 
-        // Otherwise, `s` and `t` are not NULL and we can use string comparisons
-        else {
-            int string_comparison = strcmp(s->fts_name, t->fts_name);
+        // If the names are the same, we either recurse into the matching directories
+        // or overwrite the source into the target (assuming they have different edit times - this will eventually handle file rename checks as well)
+        if (str_compare == 0) {
             char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
-            char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
-            char *target_path_copy = file_path_concatenate(arena, t->fts_path, s->fts_name);
-
-            int s_type = file_type(s);
-            int t_type = file_type(t);
-
-            // If the source's parent is the same as the current target file,
-            // and the source and target are directories with matching names,
-            // recurse both into the next directory
-            if (string_comparison == 0) {
-                // and both are directories with data in them...
-                if ((s_type == 1) && (t_type == 1)) {
-                    s = s->fts_link;
-                    t = t->fts_link;
-                    continue;
+            switch (s_type) {
+                case IS_DIR: {
+                    char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
+                    dirs_sync_rw(arena, source_path, target_path);
+                    break;
                 }
-                // If it's a file, symlink, or empty directory
-                // (considering merging all of these types into one identifier)
-                else if ((s_type == 2) || (s_type == 3)) {
-                    // ...and they have the same edit time, skip
-                    if (s->fts_statp->st_mtime == t->fts_statp->st_mtime) {
-                        // printf("Source: %s\n", source_path);
-                        // printf("Target: %s\n", target_path);
-                        // printf("Have the same edit time. Moving both pointers forward\n\n");
-                        s = s->fts_link;
-                        t = t->fts_link;
-                        continue;
-                    }
-                    // Otherwise, overwrite the source to the target, regardless of edit time
-                    else {
-                        // printf("Source: %s\n", source_path);
-                        // printf("Target: %s\n", target_path);
-                        // printf("Have different edit times. Overwriting source to target\n\n");
-                        file_copy(source_path, target_path_copy);
-                        s = s->fts_link;
-                        t = t->fts_link;
-                        continue;
-                    }
+                case IS_FILE: {
+                    char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
+                    if (s->fts_statp->st_mtime != t->fts_statp->st_mtime) file_copy(source_path, target_path_copy);
+                    break;
                 }
-                else file_unhandled_type(s, t);
             }
-
-            // TODO: Add a check for changes in file names to this branch
-            // If `string_comparison` < 0, that means the file is in the source, and not the target
-            // So, we copy the source to the target and advance only `s`
-            if (string_comparison < 0) {
-                // If it's a directory with data in it
-                if (s_type == 1) {
-                    // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
-                    // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
-                    // printf("The source file is not in the target directory. Copying source to target\n\n");
+            s = s->fts_link;
+            t = t->fts_link;
+            continue;
+        }
+        // If `str_compare < 0`, that means the file is in the source, but not in the target
+        else if (str_compare < 0) {
+            char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
+            char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
+            switch (s_type) {
+                case IS_DIR: {
                     dir_copy(source_path, target_path_copy);
-                    s = s->fts_link;
-                    continue;
+                    break;
                 }
-                else if ((s_type == 2) || (s_type == 3)) {
-                    // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
-                    // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
-                    // printf("The source file is not in the target directory. Copying source to target\n\n");
+                case IS_FILE: {
                     file_copy(source_path, target_path_copy);
-                    s = s->fts_link;
-                    continue;
+                    break;
                 }
-                else file_unhandled_type(s, t);
             }
-
-            // TODO: Add a check for changes in file names to this branch
-            // If `string_comparison` > 0, that means the file is in the target, and not the source
-            // So, we delete the target file and advance only `t`
-            if (string_comparison > 0) {
-                if (t_type == 1) {
-                    // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
-                    // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
-                    // printf("The target file is not in the source directory. Deleting target\n\n");
+            s = s->fts_link;
+            continue;
+        }
+        // If `str_compare > 0`, that means the file is in the target, but not in the source
+        else if (str_compare > 0) {
+            char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
+            switch (t_type) {
+                case IS_DIR: {
                     dir_delete(target_path);
-                    t = t->fts_link;
-                    continue;
+                    break;
                 }
-                else if ((t_type == 2) || (t_type == 3)) {
-                    // printf("Source: %s/%s\n", s->fts_path, s->fts_name);
-                    // printf("Target: %s/%s\n", t->fts_path, t->fts_name);
-                    // printf("The target file is not in the source directory. Deleting target\n\n");
+                case IS_FILE: {
                     file_delete(target_path);
-                    t = t->fts_link;
-                    continue;
+                    break;
                 }
-                else file_unhandled_type(s, t);
             }
+            t = t->fts_link;
+            continue;
         }
     }
+    printf("ARENA CURRENT OFFSET: %zu\n", arena->current_offset);
     fts_close(tmp_handle);
     fts_close(target_root_handle);
-    dir_delete("tmp");
     arena->current_offset = arena_mark;
-}
+    }

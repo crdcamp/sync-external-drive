@@ -65,7 +65,6 @@ FTSENT *files_skip(FTSENT *entry) {
 
 // Determine file type and return it's indication as a single integer
 // Still need a better way to determine if it's an empty and populated directory
-enum File_Types {IS_DIR, IS_FILE, IS_UNKNOWN};
 int file_type(FTSENT *entry) {
     int type;
     // This should be a switch statement
@@ -179,6 +178,7 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir) {
     FTSENT *s = source_children;
     FTSENT *t = target_children;
     while (s != NULL || t != NULL) {
+
         arena->current_offset = arena_mark;
         s = files_skip(s);
         t = files_skip(t);
@@ -385,18 +385,24 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
         s = files_skip(s);
         t = files_skip(t);
 
-        int s_type = file_type(s);
-        int t_type = file_type(t);
-        if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
-            // TODO: Replace this function with an actual error
-            file_unhandled_type(s, t);
-        }
+        if ((s == NULL) && (t == NULL)) break;
 
-        // Incorrect error handling. Really need to convert the logic into a logical table!
         int str_compare;
-        if ((s != NULL) && (t != NULL)) str_compare = strcmp(s->fts_name, t->fts_name);
-
-        // 78
+        int s_type;
+        int t_type;
+        if (s == NULL) {
+            t_type = file_type(t);
+            str_compare = 1;
+        }
+        if (t == NULL) {
+            s_type = file_type(s);
+            str_compare = -1;
+        }
+        else {
+            s_type = file_type(s);
+            t_type = file_type(t);
+            str_compare = strcmp(s->fts_name, t->fts_name);
+        }
 
         // If the names are the same, we either recurse into the matching directories
         // or overwrite the source into the target (assuming they have different edit times - this will eventually handle file rename checks as well)
@@ -418,7 +424,7 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
             t = t->fts_link;
             continue;
         }
-        // If `str_compare < 0`, that means that the file is in the source, but not in the target
+        // If `str_compare < 0`, that means the file is in the source, but not in the target
         else if (str_compare < 0) {
             char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
             char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
@@ -435,7 +441,7 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
             s = s->fts_link;
             continue;
         }
-        // If `str_compare > 0`, that means that the file is in the target, but not in the source
+        // If `str_compare > 0`, that means the file is in the target, but not in the source
         else if (str_compare > 0) {
             char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
             switch (t_type) {
@@ -452,7 +458,7 @@ void dirs_sync_rw(Arena *arena, char *source_dir, char *target_dir) {
             continue;
         }
     }
-
+    printf("ARENA CURRENT OFFSET: %zu\n", arena->current_offset);
     fts_close(source_handle);
     fts_close(target_handle);
     arena->current_offset = arena_mark;
