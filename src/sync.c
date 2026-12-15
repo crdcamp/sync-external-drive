@@ -124,9 +124,6 @@ void dir_delete(char *file_path) {
     FTSENT *entry;
     // Note: `fts_read` automatically recurses through the entire directory
     while ((entry = fts_read(handle)) != NULL) {
-        // Skip directories to empty them before attempting to delete them,
-        // since `remove` only works on empty directories
-        // `fts_read` will recurse back to the empty directories and handle them
         if (entry->fts_info == FTS_D) continue;
         if (entry->fts_info == FTS_DNR || entry->fts_info == FTS_ERR || entry->fts_info == FTS_NS) {
             fprintf(stderr, "dir_delete error: %s: %s\n", entry->fts_path, strerror(entry->fts_errno));
@@ -184,6 +181,8 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
             t_type = file_type(t);
             str_compare = strcmp(s->fts_name, t->fts_name);
         }
+        // If or `s` or `t` is NULL, we can use the predefined branch logic to
+        // copy or delete the remaining files in the current directory depth/level
         else if (s == NULL) {
             t_type = file_type(t);
             str_compare = 1;
