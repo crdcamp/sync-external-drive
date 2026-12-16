@@ -2,8 +2,8 @@
 #include <fts.h>
 #include <string.h>
 
-#include "../include/arena.h"
-#include "../include/sync.h"
+#include "arena.h"
+#include "sync.h"
 
 bool dir_exists(const char *file_path);
 int dir_empty(const char *file_path);

@@ -3,6 +3,7 @@
 #include <fts.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Pass to `fts_open()` to sort files alphabetically
@@ -14,7 +15,7 @@ int by_name(const FTSENT **a, const FTSENT **b) {
 FTSENT *children_get_list(FTS *handle) {
     errno = 0;
     FTSENT *list_head = fts_read(handle);
-    // If `fts_info` returns as FTS_DNR, FTS_ERR or FTS_NS, that will set the external `errno`
+    // If `fts_info` returns as FTS_DNR, FTS_ERR, or FTS_NS, that will set the external `errno`
     if (errno != 0) {
         printf("Error: %s\n", strerror(errno));
         exit(EXIT_FAILURE);
@@ -138,7 +139,12 @@ void dir_delete(char *file_path) {
     fts_close(handle);
 }
 
+
 void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
+    if (flags != RECURSIVE || flags != NOT_RECURSIVE) {
+        printf("Error: dirs_sync() requires a flag parameter\n");
+        return;
+    }
     if (source_dir == NULL || target_dir == NULL) {
         return;
     }
@@ -173,6 +179,7 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
 
         if ((s == NULL) && (t == NULL)) break;
 
+        // I feel that this pre-processing logic could be cleanup up somehow
         int str_compare;
         int s_type;
         int t_type;
@@ -181,8 +188,6 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
             t_type = file_type(t);
             str_compare = strcmp(s->fts_name, t->fts_name);
         }
-        // If or `s` or `t` is NULL, we can use the predefined branch logic to
-        // copy or delete the remaining files in the current directory depth/level
         else if (s == NULL) {
             t_type = file_type(t);
             str_compare = 1;
@@ -192,24 +197,22 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
             str_compare = -1;
         }
         if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
-            printf("Source: %s/%s\n", s->fts_path, s->fts_name);
-            printf("Target name: %s/%s\n", t->fts_path, t->fts_name);
             printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=%s)\n",
                     FTS_INFO_NAME(s->fts_info),
                     FTS_INFO_NAME(t->fts_info));
+            printf("Source: %s/%s\n", s->fts_path, s->fts_name);
+            printf("Target: %s/%s\n", t->fts_path, t->fts_name);
             exit(EXIT_FAILURE);
         }
 
         // If the names are the same, we either recurse into the matching directories
-        // or overwrite the source into the target (assuming they have different edit times - this will eventually handle file rename checks as well)
+        // or overwrite the source into the target (assuming they have different edit times)
         if (str_compare == 0) {
             char *source_path = file_path_concatenate(arena, s->fts_path, s->fts_name);
             switch (s_type) {
                 case IS_DIR: {
                     char *target_path = file_path_concatenate(arena, t->fts_path, t->fts_name);
-                    if (flags == RECURSIVE) {
-                        dirs_sync(arena, source_path, target_path, RECURSIVE);
-                    }
+                    if (flags == RECURSIVE) dirs_sync(arena, source_path, target_path, RECURSIVE);
                     break;
                 }
                 case IS_FILE: {
