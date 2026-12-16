@@ -1,13 +1,18 @@
-#CFLAGS = -Wall -Wunused-parameter -Wpadded -Wextra
+CC      := cc
+CFLAGS  := -Wall -Wextra -Iinclude
+SRC     := src/main.c src/sync.c src/arena.c
+TARGET  := src/sync
 
 main:
-	cc -Iinclude src/main.c src/sync.c src/arena.c -o src/sync
+	$(CC) $(CFLAGS) $(SRC) -o $(TARGET)
 
 debug:
-	cc -g -O0 -fsanitize=address,undefined -fno-omit-frame-pointer src/main.c src/sync.c src/arena.c -o src/sync
+	$(CC) $(CFLAGS) -g -O0 -fsanitize=address,undefined -fno-omit-frame-pointer $(SRC) -o $(TARGET)
 
 run:
-	time ./src/sync
+	time ./$(TARGET)
 
 clean:
-	rm -f src/sync
+	rm -f $(TARGET)
+
+.PHONY: main debug run clean
