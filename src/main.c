@@ -119,4 +119,5 @@ void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size,
         }
     }
     dirs_sync(arena, tmp, target_dir, NOT_RECURSIVE);
+    dir_delete(tmp);
 }
