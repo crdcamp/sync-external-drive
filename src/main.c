@@ -2,7 +2,7 @@
 #include <fts.h>
 #include <string.h>
 
-#include "sync.h"
+#include "../include/sync.h"
 
 bool dir_exists(const char *file_path);
 int dir_empty(const char *file_path);
