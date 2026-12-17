@@ -290,6 +290,24 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
         if ((s == NULL) && (t == NULL)) break;
 
         // TODO: I feel that this pre-processing logic could be cleaned up somehow
+
+        // TODO: Consider putting all of the information that's being constantly referenced into a bigger struct
+        // This would involve either a pre-allocated size for the source and target names or a pointer or a pointer to the arena
+        // (likely want to go with a pointer to the arena here)
+
+        // Here's an idea of what the struct would look like:
+        // typedef struct {
+        //     int s_type;
+        //     int t_type;
+        // } File_Types;
+        // You might want to consider making the char pointers into
+        // predefined size though. Note that this would largely defeat the purpose of the arena
+        // typedef struct {
+        //     char s_path[PATH_MAX];
+        //     char t_path[PATH_MAX];
+        //     char t_path_copy[PATH_MAX];
+        // } File_Paths;
+
         int str_compare;
         int s_type = IS_UNKNOWN;
         int t_type = IS_UNKNOWN;

@@ -18,14 +18,16 @@ int main(void) {
     }
 
     // Create a scratch arena and sync directories
-    size_t arena_scratch_buffer_size = PATH_MAX*4;
+    size_t arena_scratch_buffer_size = 4096;
     Arena arena = {0};
     _Alignas(DEFAULT_ALIGNMENT) unsigned char arena_scratch_buffer[arena_scratch_buffer_size];
     size_t arena_scratch_buffer_length = sizeof(arena_scratch_buffer) / sizeof(arena_scratch_buffer[0]);
     arena_init(&arena, arena_scratch_buffer, arena_scratch_buffer_length);
 
     // Define source and target directories
-    char *source_dirs[] = {"/Users/christiancamp/Desktop", "/Users/christiancamp/Documents", "/Users/christiancamp/.config"};
+    char *source_dirs[] = {"/Users/christiancamp/Desktop",
+                           "/Users/christiancamp/Documents",
+                           "/Users/christiancamp/.config"};
     size_t source_dirs_size = sizeof(source_dirs) / sizeof(source_dirs[0]);
 
     // Create target directories based on source directory paths
@@ -78,7 +80,7 @@ bool dir_exists(const char *file_path) {
 }
 
 // 1 = empty, 0 = not empty, -1 = error
-// TODO: Move this to `sync.c` and use `fts` instead
+// TODO: Rewrite this using `fts`, have it accept an FTSENT, and move it to `sync.c`
 int dir_empty(const char *file_path) {
     DIR *directory = opendir(file_path);
     if (directory == NULL) {
