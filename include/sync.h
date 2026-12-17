@@ -14,7 +14,7 @@
 
 #include "arena.h"
 
-enum File_Types {IS_DIR, IS_FILE, IS_UNKNOWN};
+enum File_Types {IS_DIR, IS_FILE, IS_UNKNOWN, IS_NULL};
 enum Sync_Flags {RECURSIVE, NOT_RECURSIVE};
 
 // `fts` operations

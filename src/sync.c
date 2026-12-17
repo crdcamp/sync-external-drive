@@ -67,14 +67,20 @@ FTSENT *files_skip(FTSENT *entry) {
 // Determine file type and return it's indication as a single integer
 // Still need a better way to determine if it's an empty and populated directory
 int file_type(FTSENT *entry) {
+    int entry_info;
     int type;
-    // This should be a switch statement
     if (entry != NULL) {
-        if ((entry->fts_info == FTS_D) && (entry->fts_statp->st_size > 0)) type = IS_DIR; // Directory with data in it
-        else if ((entry->fts_info == FTS_F) || (entry->fts_info == FTS_SL) ||
-                ((entry->fts_info == FTS_D) && (entry->fts_statp->st_size == 0))) type = IS_FILE; // File, symlink, or empty directory
+        entry_info = entry->fts_info;
+        off_t entry_size = entry->fts_statp->st_size;
+
+        if ((entry_info == FTS_D) && (entry_size > 0)) type = IS_DIR; // Directory with data in it
+        // TODO: Find a better way to ensure an empty directory
+        else if ((entry_info == FTS_F) || (entry_info == FTS_SL) ||
+                ((entry_info == FTS_D) && (entry_size == 0))) type = IS_FILE; // File, symlink, or empty directory (empty directories are treated as files)
+        else type = IS_UNKNOWN;
     }
-    else type = IS_UNKNOWN; // Unrecognized type
+    else type = IS_NULL;
+
     return type;
 }
 
@@ -141,7 +147,7 @@ void dir_delete(char *file_path) {
 
 
 void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
-    if (flags != RECURSIVE || flags != NOT_RECURSIVE) {
+    if (flags != RECURSIVE && flags != NOT_RECURSIVE) {
         printf("Error: dirs_sync() requires a flag parameter\n");
         return;
     }
@@ -181,27 +187,40 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
 
         // I feel that this pre-processing logic could be cleanup up somehow
         int str_compare;
-        int s_type;
-        int t_type;
+        int s_type = IS_UNKNOWN;
+        int t_type = IS_UNKNOWN;
         if ((t != NULL) && (s != NULL)){
             s_type = file_type(s);
             t_type = file_type(t);
             str_compare = strcmp(s->fts_name, t->fts_name);
         }
         else if (s == NULL) {
+            s_type = IS_NULL;
             t_type = file_type(t);
             str_compare = 1;
         }
         else if (t == NULL) {
             s_type = file_type(s);
+            t_type = IS_NULL;
             str_compare = -1;
         }
+
         if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
+            if (s != NULL && t != NULL) {
             printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=%s)\n",
                     FTS_INFO_NAME(s->fts_info),
                     FTS_INFO_NAME(t->fts_info));
             printf("Source: %s/%s\n", s->fts_path, s->fts_name);
             printf("Target: %s/%s\n", t->fts_path, t->fts_name);
+            }
+            if (s != NULL && t == NULL) {
+                printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=NULL)\n",
+                        FTS_INFO_NAME(s->fts_info));
+            }
+            if (s == NULL && t != NULL) {
+                printf("ERROR: UNHANDLED TYPE: (t info=%s, s info=NULL)\n",
+                        FTS_INFO_NAME(t->fts_info));
+            }
             exit(EXIT_FAILURE);
         }
 
