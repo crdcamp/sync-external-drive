@@ -103,6 +103,24 @@ int dir_empty(const char *file_path) {
     return result;
 }
 
+/*
+ * post_validation
+ *
+ * Final pass over the target base directory after all sources are synced.
+ *
+ * Builds a temporary local directory tree `tmp/` that contains one empty
+ * subdirectory per source directory name, then runs a non-recursive
+ * `dirs_sync` from `tmp/` to `target_dir`. Because `dirs_sync` removes
+ * entries that exist in the target but not in the source, this deletes
+ * anything at the top level of `target_dir` that does not correspond to one
+ * of the synced source directories. The temporary tree is deleted afterward.
+ *
+ * Parameters:
+ *   arena            - Scratch arena for building paths.
+ *   source_dirs      - The source directories that were synced.
+ *   source_dirs_size - Number of entries in `source_dirs`.
+ *   target_dir       - The target base directory to validate.
+ */
 void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size, char *target_dir) {
     printf("Validating output directories...\n");
     size_t arena_mark = arena->current_offset;

@@ -289,7 +289,7 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
 
         if ((s == NULL) && (t == NULL)) break;
 
-        // I feel that this pre-processing logic could be cleanup up somehow
+        // TODO: I feel that this pre-processing logic could be cleaned up somehow
         int str_compare;
         int s_type = IS_UNKNOWN;
         int t_type = IS_UNKNOWN;
