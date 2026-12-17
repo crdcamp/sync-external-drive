@@ -250,9 +250,11 @@ void dir_delete(char *file_path) {
  *   flags      - RECURSIVE to descend into matching subdirectories, or
  *                NOT_RECURSIVE to only process the top level.
  */
+// TODO: Add flag checks
 void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
     if (flags != RECURSIVE && flags != NOT_RECURSIVE) {
         printf("Error: dirs_sync() requires a flag parameter\n");
+        exit(EXIT_FAILURE);
         return;
     }
     if (source_dir == NULL || target_dir == NULL) {
