@@ -2,7 +2,6 @@
 #include <fts.h>
 #include <string.h>
 
-#include "arena.h"
 #include "sync.h"
 
 bool dir_exists(const char *file_path);
