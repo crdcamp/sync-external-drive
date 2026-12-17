@@ -6,12 +6,37 @@
 #include <stdlib.h>
 #include <string.h>
 
+/*
+ * by_name
+ *
+ * Comparison function passed to `fts_open()` so entries are traversed in
+ * alphabetical order by name. Both directory listings being sorted the same
+ * way is what lets `dirs_sync` compare them in lockstep.
+ */
 // Pass to `fts_open()` to sort files alphabetically
 int by_name(const FTSENT **a, const FTSENT **b) {
     return strcmp((*a)->fts_name, (*b)->fts_name);
 }
 
-// Create a NULL-terminated list of children files/directories for a given directory.
+/*
+ * children_get_list
+ *
+ * Return a NULL-terminated linked list (via `fts_link`) of the entries
+ * directly inside the directory that `handle` was opened on.
+ *
+ * `fts_read` is called once first to advance onto the root directory entry,
+ * then `fts_children` returns the root's immediate children.
+ *
+ * Any error (detected through `errno`) prints a message and terminates the
+ * program with EXIT_FAILURE.
+ *
+ * Parameters:
+ *   handle - An open FTS handle whose root is the directory to list.
+ *
+ * Returns: Head of the children list, or NULL if the directory has no
+ *          children.
+ */
+// TODO: Delete this function and implement director into `dirs_sync()`
 FTSENT *children_get_list(FTS *handle) {
     errno = 0;
     FTSENT *list_head = fts_read(handle);
@@ -29,7 +54,11 @@ FTSENT *children_get_list(FTS *handle) {
     return children_list;
 }
 
-// Skip file to avoid compatibility issues and wasted processing
+/*
+ * Names of files and directories that are never synced. These are
+ * OS-generated metadata/housekeeping entries that are unnecessary to copy
+ * and can cause compatibility problems on other filesystems.
+ */
 static const char *const skip_files[] = {
     // macOS
     ".DS_Store", ".Spotlight-V100", ".fseventsd", ".Trashes", ".localized",
@@ -64,8 +93,29 @@ FTSENT *files_skip(FTSENT *entry) {
     return entry;
 }
 
-// Determine file type and return it's indication as a single integer
-// Still need a better way to determine if it's an empty and populated directory
+/*
+ * file_type
+ *
+ * Classify an FTS entry as one of the type constants used by `dirs_sync`.
+ *
+ *   IS_DIR     - A directory (FTS_D) with a non-zero `st_size`.
+ *   IS_FILE    - A regular file (FTS_F), a symlink (FTS_SL), or a directory
+ *                whose `st_size` is 0 (an "empty" directory, treated as a
+ *                plain item so it is copied/deleted as a single unit rather
+ *                than recursed into).
+ *   IS_UNKNOWN - A non-NULL entry of any other kind (e.g. FTS_DEFAULT,
+ *                FTS_SLNONE, FTS_DNR, FTS_NS, FTS_ERR).
+ *   IS_NULL    - `entry` is NULL (no entry, e.g. a list that has been
+ *                exhausted).
+ *
+ * Every path assigns a value, so the result is always one of the four
+ * constants above.
+ *
+ * Parameters:
+ *   entry - FTS entry to classify (may be NULL).
+ *
+ * Returns: One of IS_DIR, IS_FILE, IS_UNKNOWN, or IS_NULL.
+ */
 int file_type(FTSENT *entry) {
     int entry_info;
     int type;
@@ -88,6 +138,14 @@ int file_type(FTSENT *entry) {
 Provide a scratch arena, base path, and file name to concatenate
 the base path and file name to create a full path using the scratch arena.
 It is recommended to reset the scratch arena after the file path is no longer needed.
+
+Parameters:
+  arena     - Scratch arena the resulting path is allocated in.
+  base_path - Directory portion of the path.
+  file_name - File or directory name to append.
+
+Returns: A new string "<base_path>/<file_name>" in the arena, or NULL if the
+         arena is out of space.
 */
 char *file_path_concatenate(Arena *arena, char *base_path, char *file_name) {
     char *file_name_array[3] = {base_path, "/", file_name};
@@ -145,7 +203,53 @@ void dir_delete(char *file_path) {
     fts_close(handle);
 }
 
-
+/*
+ * dirs_sync
+ *
+ * Synchronize `target_dir` so that it mirrors `source_dir`.
+ *
+ * Both directories are opened with `fts` (sorted by name, symlinks not
+ * followed) and their immediate children are walked in lockstep, like the
+ * merge step of a merge sort. At each step, after skipping ignored entries
+ * (see `files_skip`), each side is classified with `file_type` and the names
+ * of the current source entry `s` and target entry `t` are compared:
+ *
+ *   - Names equal:      The item exists on both sides.
+ *                         Directory: recurse via `dirs_sync` (only when
+ *                                    `flags == RECURSIVE`).
+ *                         File:      re-copy the source over the target if
+ *                                    their modification times differ.
+ *                       Both lists advance.
+ *   - Source < target:  The item exists only in the source. Copy it to the
+ *                       target (`dir_copy` for directories, `file_copy` for
+ *                       files). Only the source list advances.
+ *   - Source > target:  The item exists only in the target. Delete it
+ *                       (`dir_delete` for directories, `file_delete` for
+ *                       files). Only the target list advances.
+ *
+ * When one list is exhausted, the remaining entries of the other are handled
+ * by the same rules (copied if only the source has entries left, deleted if
+ * only the target does).
+ *
+ * If either current entry is of a type `file_type` cannot classify
+ * (IS_UNKNOWN), a diagnostic is printed (including the entry info and, when
+ * both entries exist, their paths) and the program exits with EXIT_FAILURE.
+ *
+ * Paths are built in the scratch arena. The arena offset is restored at the
+ * start of each loop iteration and again on return, so this function leaves
+ * the arena as it found it.
+ *
+ * Returns early without syncing if `flags` is not RECURSIVE or NOT_RECURSIVE
+ * (an error message is printed), if `source_dir` or `target_dir` is NULL, or
+ * if either directory cannot be opened with `fts_open`.
+ *
+ * Parameters:
+ *   arena      - Scratch arena for path strings.
+ *   source_dir - Directory to copy from.
+ *   target_dir - Directory to make match the source.
+ *   flags      - RECURSIVE to descend into matching subdirectories, or
+ *                NOT_RECURSIVE to only process the top level.
+ */
 void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
     if (flags != RECURSIVE && flags != NOT_RECURSIVE) {
         printf("Error: dirs_sync() requires a flag parameter\n");

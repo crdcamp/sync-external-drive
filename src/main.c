@@ -1,5 +1,4 @@
 #include <dirent.h>
-#include <fts.h>
 #include <string.h>
 
 #include "../include/sync.h"
@@ -80,6 +79,7 @@ bool dir_exists(const char *file_path) {
 }
 
 // 1 = empty, 0 = not empty, -1 = error
+// TODO: Move this to `sync.c` and use `fts` instead
 int dir_empty(const char *file_path) {
     DIR *directory = opendir(file_path);
     if (directory == NULL) {
