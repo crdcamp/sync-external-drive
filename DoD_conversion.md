@@ -7,3 +7,5 @@ That way, you are repeating the same function calls, and therefore possibly maki
 Even more interestingly, this gives way to introduce a confirmation/cancellation ability in the code. If all operations are preloaded before they are executed, then you could confirm with the user whether or not they want to execute, and you can also spot if files are being relocated, rather than deleted or copied.
 
 **This** is likely the path forward.
+
+**Imporant note:** You might want to consider changing relevant `char *`s to `const char *`s to ensure they're read-only. Not sure how big or small of an issue this is at the moment though.
