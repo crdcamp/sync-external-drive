@@ -1,10 +1,11 @@
-#include "../include/sync.h"
-#include "../include/arena.h"
 #include <fts.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "../include/sync.h"
+#include "../include/arena.h"
 
 /*
  * by_name
@@ -124,7 +125,7 @@ int file_type(FTSENT *entry) {
         off_t entry_size = entry->fts_statp->st_size;
 
         if ((entry_info == FTS_D) && (entry_size > 0)) type = IS_DIR; // Directory with data in it
-        // TODO: Find a better way to ensure an empty directory
+        // TODO: Find a better way to ensure an empty directory (in progress)
         else if ((entry_info == FTS_F) || (entry_info == FTS_SL) ||
                 ((entry_info == FTS_D) && (entry_size == 0))) type = IS_FILE; // File, symlink, or empty directory (empty directories are treated as files)
         else type = IS_UNKNOWN;
@@ -203,6 +204,26 @@ void dir_delete(char *file_path) {
     fts_close(handle);
 }
 
+// A lazy way to print error information for unknown files
+void unknown_file_print(FTSENT *s, FTSENT *t) {
+    if (s != NULL && t != NULL) {
+    printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=%s)\n",
+            FTS_INFO_NAME(s->fts_info),
+            FTS_INFO_NAME(t->fts_info));
+    printf("Source: %s/%s\n", s->fts_path, s->fts_name);
+    printf("Target: %s/%s\n", t->fts_path, t->fts_name);
+    }
+    if (s != NULL && t == NULL) {
+        printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=NULL)\n",
+                FTS_INFO_NAME(s->fts_info));
+    }
+    if (s == NULL && t != NULL) {
+        printf("ERROR: UNHANDLED TYPE: (t info=%s, s info=NULL)\n",
+                FTS_INFO_NAME(t->fts_info));
+    }
+}
+
+// This is AI generated documentation and seems excessively descriptive...
 /*
  * dirs_sync
  *
@@ -252,8 +273,10 @@ void dir_delete(char *file_path) {
  *                to RECURSIVE.
  */
 void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
+    // Temporary/weak error handling for no-flag cases
     if (flags != RECURSIVE && flags != NOT_RECURSIVE) {
-        flags = RECURSIVE;
+        printf("dirs_sync() error: No flags were provided\n");
+        return;
     }
     if (source_dir == NULL || target_dir == NULL) {
         return;
@@ -289,8 +312,6 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
 
         if ((s == NULL) && (t == NULL)) break;
 
-        // TODO: I feel that this pre-processing logic could be cleaned up somehow
-
         // TODO: Consider putting all of the information that's being constantly referenced into a bigger struct
         // This would involve either a pre-allocated size for the source and target names or a pointer or a pointer to the arena
         // (likely want to go with a pointer to the arena here)
@@ -309,8 +330,8 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
         // } File_Paths;
 
         int str_compare;
-        int s_type = IS_UNKNOWN;
-        int t_type = IS_UNKNOWN;
+        int s_type;
+        int t_type;
         if ((t != NULL) && (s != NULL)){
             s_type = file_type(s);
             t_type = file_type(t);
@@ -327,24 +348,8 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
             str_compare = -1;
         }
 
-        if ((s_type == IS_UNKNOWN) || (t_type == IS_UNKNOWN)) {
-            if (s != NULL && t != NULL) {
-            printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=%s)\n",
-                    FTS_INFO_NAME(s->fts_info),
-                    FTS_INFO_NAME(t->fts_info));
-            printf("Source: %s/%s\n", s->fts_path, s->fts_name);
-            printf("Target: %s/%s\n", t->fts_path, t->fts_name);
-            }
-            if (s != NULL && t == NULL) {
-                printf("ERROR: UNHANDLED TYPE: (s info=%s, t info=NULL)\n",
-                        FTS_INFO_NAME(s->fts_info));
-            }
-            if (s == NULL && t != NULL) {
-                printf("ERROR: UNHANDLED TYPE: (t info=%s, s info=NULL)\n",
-                        FTS_INFO_NAME(t->fts_info));
-            }
-            exit(EXIT_FAILURE);
-        }
+        // TODO: Much later on, when the operations are preloaded, convert unrecognized files into
+        // warnings instead of exiting the function
 
         // If the names are the same, we either recurse into the matching directories
         // or overwrite the source into the target (assuming they have different edit times)
@@ -360,6 +365,10 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
                     char *target_path_copy = file_path_concatenate(arena, target_dir, s->fts_name);
                     if (s->fts_statp->st_mtime != t->fts_statp->st_mtime) file_copy(source_path, target_path_copy);
                     break;
+                }
+                default: {
+                    unknown_file_print(s, t);
+                    exit(EXIT_FAILURE);
                 }
             }
             s = s->fts_link;
@@ -379,6 +388,10 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
                     file_copy(source_path, target_path_copy);
                     break;
                 }
+                default: {
+                    unknown_file_print(s, t);
+                    exit(EXIT_FAILURE);
+                }
             }
             s = s->fts_link;
             continue;
@@ -394,6 +407,10 @@ void dirs_sync(Arena *arena, char *source_dir, char *target_dir, int flags) {
                 case IS_FILE: {
                     file_delete(target_path);
                     break;
+                }
+                default: {
+                    unknown_file_print(s, t);
+                    exit(EXIT_FAILURE);
                 }
             }
             t = t->fts_link;

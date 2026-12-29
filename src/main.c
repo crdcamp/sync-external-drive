@@ -8,8 +8,8 @@ int dir_empty(const char *file_path);
 void post_validation(Arena *arena, char *source_dirs[], size_t source_dirs_size, char *target_dir);
 
 int main(void) {
-    char *target_dir_base = "/Volumes/CRCSSD";
     // Check if the target directory is a path to an external drive and if the drive is connected
+    char *target_dir_base = "/Volumes/CRCSSD";
     if (strstr(target_dir_base, "/Volumes") != NULL) {
         if (!dir_exists(target_dir_base)) {
             printf("Target directory is an external drive that is not connected or does not exist. Please check your external drive's connection\n");
@@ -24,7 +24,7 @@ int main(void) {
     size_t arena_scratch_buffer_length = sizeof(arena_scratch_buffer) / sizeof(arena_scratch_buffer[0]);
     arena_init(&arena, arena_scratch_buffer, arena_scratch_buffer_length);
 
-    // Define source and target directories
+    // Define source directories
     char *source_dirs[] = {"/Users/christiancamp/Desktop",
                            "/Users/christiancamp/Documents",
                            "/Users/christiancamp/.config"};
@@ -40,7 +40,7 @@ int main(void) {
         target_dirs[i] = target_dir_path;
     }
 
-    // Ensure directories exists and sync directories individually
+    // Ensure directories exists and sync individually
     for (size_t i = 0; i < source_dirs_size; i++) {
         if (!dir_exists(source_dirs[i])) {
             fprintf(stderr, "Error: Source directory `%s` does not exist\n", source_dirs[i]);
@@ -81,6 +81,8 @@ bool dir_exists(const char *file_path) {
 
 // 1 = empty, 0 = not empty, -1 = error
 // TODO: Rewrite this using `fts`, have it accept an FTSENT, and move it to `sync.c`
+// There's no need to include an entire new library for something that can be done with
+// a currently imported one (result of a quick AI implementation)
 int dir_empty(const char *file_path) {
     DIR *directory = opendir(file_path);
     if (directory == NULL) {
